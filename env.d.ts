@@ -1,0 +1,3 @@
+interface ImportMetaEnv {
+  readonly VITE_YANDEX_MAPS_API_KEY?: string;
+}
