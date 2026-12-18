@@ -1,4 +1,4 @@
-import type { LngLat2D } from '@yandex/ymaps3-types';
+import type { TMapCoordinate } from '../types/TMapCoordinate';
 
 import { administrativeDistricts } from '../config/administrativeDistricts';
 import { createGeometryMatcher, getPolygonRings } from './polygonGeometry';
@@ -10,13 +10,13 @@ const districts = administrativeDistricts.map(({ id, name, geometry }) => ({
 }));
 
 /** Распределяет точки по округам и отдельно возвращает точки без округа. */
-export function getCoordinatesByDistrict(coordinates: LngLat2D[]) {
+export function getCoordinatesByDistrict(coordinates: TMapCoordinate[]) {
   const groups = districts.map(({ id, name }) => ({
     id,
     name,
-    coordinates: [] as LngLat2D[],
+    coordinates: [] as TMapCoordinate[],
   }));
-  const unassigned: LngLat2D[] = [];
+  const unassigned: TMapCoordinate[] = [];
 
   for (const point of coordinates) {
     const index = districts.findIndex((district) => district.contains(point));

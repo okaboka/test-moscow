@@ -1,5 +1,5 @@
-import type { LngLat2D } from '@yandex/ymaps3-types';
 import type { TMapBoundary } from '../types/TMapBoundary';
+import type { TMapCoordinate } from '../types/TMapCoordinate';
 
 import { boundary } from '../config/boundary';
 import {
@@ -14,7 +14,7 @@ const MAX_ATTEMPTS = 100_000;
 /** Генерирует 100 случайных точек внутри заданной границы. По умолчанию используется граница города. */
 export function generateRandomCoordinates(
   geometry: TMapBoundary['geometry'] = boundary.geometry,
-): LngLat2D[] {
+): TMapCoordinate[] {
   const polygons = getPolygonRings(geometry);
   const outerCoordinates = polygons.flatMap(([outerRing]) => outerRing ?? []);
 
@@ -27,14 +27,14 @@ export function generateRandomCoordinates(
   const [[west, south], [east, north]] = getCoordinateBounds(outerCoordinates);
 
   const isInsideBoundary = createGeometryMatcher(polygons);
-  const points: LngLat2D[] = [];
+  const points: TMapCoordinate[] = [];
 
   for (
     let attempt = 0;
     attempt < MAX_ATTEMPTS && points.length < POINT_COUNT;
     attempt++
   ) {
-    const point: LngLat2D = [
+    const point: TMapCoordinate = [
       west + Math.random() * (east - west),
       south + Math.random() * (north - south),
     ];

@@ -56,7 +56,7 @@
 
 <template>
   <main class="min-h-screen bg-slate-50 text-slate-950">
-    <div class="container mx-auto">
+    <div class="container mx-auto px-3">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">
           {{ boundary.title }}

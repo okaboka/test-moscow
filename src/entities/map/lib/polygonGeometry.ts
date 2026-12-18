@@ -1,8 +1,9 @@
-import type { LngLat, LngLat2D, LngLatBounds } from '@yandex/ymaps3-types';
+import type { TMapBounds } from '../types/TMapBounds';
 import type { TMapBoundary } from '../types/TMapBoundary';
+import type { TMapCoordinate } from '../types/TMapCoordinate';
 
 /** Возвращает юго-западный и северо-восточный углы области, охватывающей все точки. */
-export function getCoordinateBounds(coordinates: LngLat[]): LngLatBounds {
+export function getCoordinateBounds(coordinates: TMapCoordinate[]): TMapBounds {
   if (coordinates.length < 2) {
     throw new RangeError(
       'Для вычисления границ нужны как минимум две координаты.',
@@ -30,7 +31,7 @@ export function getCoordinateBounds(coordinates: LngLat[]): LngLatBounds {
 /** Возвращает кольца каждого полигона в геометрии Polygon или MultiPolygon. */
 export function getPolygonRings(
   geometry: TMapBoundary['geometry'],
-): LngLat[][][] {
+): TMapCoordinate[][][] {
   return geometry.type === 'Polygon'
     ? [geometry.coordinates]
     : geometry.coordinates;
@@ -38,8 +39,8 @@ export function getPolygonRings(
 
 /** Определяет попадание точки внутрь кольца по числу пересечений луча с его рёбрами. */
 function isInsideRing(
-  [longitude, latitude]: LngLat2D,
-  ring: LngLat[],
+  [longitude, latitude]: TMapCoordinate,
+  ring: TMapCoordinate[],
 ): boolean {
   let inside = false;
 
@@ -64,14 +65,14 @@ function isInsideRing(
 
 /** Подготавливает проверку попадания точки в любой полигон с учётом внутренних вырезов. */
 export function createGeometryMatcher(
-  polygons: LngLat[][][],
-): (point: LngLat2D) => boolean {
+  polygons: TMapCoordinate[][][],
+): (point: TMapCoordinate) => boolean {
   const contains = polygons
     .filter(([outerRing]) => outerRing?.length >= 4)
     .map(([outerRing, ...holes]) => {
       const [[west, south], [east, north]] = getCoordinateBounds(outerRing);
 
-      return (point: LngLat2D) => {
+      return (point: TMapCoordinate) => {
         const [longitude, latitude] = point;
 
         return (

@@ -1,11 +1,9 @@
-import type {
-  MultiPolygonGeometry,
-  PolygonGeometry,
-} from '@yandex/ymaps3-types';
+import type { TMultiPolygonGeometry } from './TMultiPolygonGeometry';
+import type { TPolygonGeometry } from './TPolygonGeometry';
 
 export type TMapBoundary = {
   title: string;
-  geometry: PolygonGeometry | MultiPolygonGeometry;
+  geometry: TPolygonGeometry | TMultiPolygonGeometry;
   attribution?: {
     label: string;
     url: string;
