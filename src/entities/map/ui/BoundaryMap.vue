@@ -9,12 +9,15 @@
   import 'leaflet.markercluster';
   import 'leaflet.markercluster/dist/MarkerCluster.css';
   import 'leaflet/dist/leaflet.css';
+  import { administrativeDistricts } from '../config/administrativeDistricts';
   import {
     getBoundaryBounds,
     mapFitBoundsOptions,
     TILE_LAYER_ATTRIBUTION,
     TILE_LAYER_URL,
   } from '../config/mapSettings';
+  import { getCoordinatesByDistrict } from '../lib/getCoordinatesByDistrict';
+  import { getDistrictColor } from '../lib/getDistrictColor';
   import { getPolygonRings } from '../lib/polygonGeometry';
 
   const props = defineProps<{
@@ -26,9 +29,13 @@
 
   let map: LeafletMap | undefined;
   let boundaryLayer: LayerGroup | undefined;
-  let markerClusterGroup: L.MarkerClusterGroup | undefined;
+  let districtLayer: LayerGroup | undefined;
   let resizeObserver: ResizeObserver | undefined;
-  const markersById = new Map<string, L.Marker>();
+  const markerClusterGroups = new Map<string, L.MarkerClusterGroup>();
+  const markersById = new Map<
+    string,
+    { marker: L.Marker; groupKey: string }
+  >();
 
   const markerIcon = L.divIcon({
     className: '',
@@ -53,13 +60,57 @@
     });
   }
 
+  function renderDistricts() {
+    if (!map) return;
+
+    districtLayer?.remove();
+    districtLayer = L.layerGroup(
+      administrativeDistricts.map(({ id, name, geometry }) => {
+        const color = getDistrictColor(id);
+        const polygon = L.polygon(
+          getPolygonRings(geometry).map((rings) =>
+            rings.map((ring) => ring.map(toLatLng)),
+          ),
+          {
+            color,
+            weight: 1.5,
+            dashArray: '4 4',
+            fillColor: color,
+            fillOpacity: 0.12,
+          },
+        );
+
+        polygon
+          .on('mouseover', () => {
+            polygon.setStyle({
+              weight: 3,
+              dashArray: undefined,
+              fillOpacity: 0.3,
+            });
+          })
+          .on('mouseout', () => {
+            polygon.setStyle({
+              weight: 1.5,
+              dashArray: '4 4',
+              fillOpacity: 0.12,
+            });
+          })
+          .bindTooltip(name);
+
+        return polygon;
+      }),
+    ).addTo(map);
+  }
+
   function renderBoundary(boundary: TMapBoundary, shouldFit = false) {
     if (!map) return;
 
     boundaryLayer?.remove();
     boundaryLayer = L.layerGroup(
       getPolygonRings(boundary.geometry).map((rings) =>
-        L.polygon(rings.map((ring) => ring.map(toLatLng))),
+        L.polygon(rings.map((ring) => ring.map(toLatLng)), {
+          interactive: false,
+        }),
       ),
     ).addTo(map);
 
@@ -71,36 +122,65 @@
     }
   }
 
+  function getOrCreateClusterGroup(groupKey: string) {
+    if (!map) return undefined;
+
+    let clusterGroup = markerClusterGroups.get(groupKey);
+    if (!clusterGroup) {
+      clusterGroup = L.markerClusterGroup({
+        zoomToBoundsOnClick: true,
+        iconCreateFunction: createClusterIcon,
+      }).addTo(map);
+      markerClusterGroups.set(groupKey, clusterGroup);
+    }
+
+    return clusterGroup;
+  }
+
   function renderMarkers(coordinates: TMapCoordinate[] = []) {
-    if (!markerClusterGroup) return;
+    if (!map) return;
+
+    const { groups, unassigned } = getCoordinatesByDistrict(coordinates);
+    const pointsByGroup = new Map<string, TMapCoordinate[]>();
+    for (const group of groups) {
+      pointsByGroup.set(`district:${group.id}`, group.coordinates);
+    }
+    if (unassigned.length) pointsByGroup.set('unassigned', unassigned);
 
     const nextKeys = new Set<string>();
-    const markersToAdd: L.Marker[] = [];
-    const markersToRemove: L.Marker[] = [];
+    const markersToAdd = new Map<string, L.Marker[]>();
 
-    for (const point of coordinates) {
-      const key = point.join(',');
-      nextKeys.add(key);
+    for (const [groupKey, points] of pointsByGroup) {
+      for (const point of points) {
+        const key = point.join(',');
+        nextKeys.add(key);
 
-      if (!markersById.has(key)) {
-        const marker = L.marker(toLatLng(point), { icon: markerIcon });
-        markersById.set(key, marker);
-        markersToAdd.push(marker);
+        if (!markersById.has(key)) {
+          const marker = L.marker(toLatLng(point), { icon: markerIcon });
+          markersById.set(key, { marker, groupKey });
+
+          const groupMarkers = markersToAdd.get(groupKey) ?? [];
+          groupMarkers.push(marker);
+          markersToAdd.set(groupKey, groupMarkers);
+        }
       }
     }
 
-    for (const [key, marker] of markersById) {
+    const markersToRemove = new Map<string, L.Marker[]>();
+    for (const [key, { marker, groupKey }] of markersById) {
       if (!nextKeys.has(key)) {
-        markersToRemove.push(marker);
+        const groupMarkers = markersToRemove.get(groupKey) ?? [];
+        groupMarkers.push(marker);
+        markersToRemove.set(groupKey, groupMarkers);
         markersById.delete(key);
       }
     }
 
-    if (markersToRemove.length) {
-      markerClusterGroup.removeLayers(markersToRemove);
+    for (const [groupKey, groupMarkers] of markersToRemove) {
+      markerClusterGroups.get(groupKey)?.removeLayers(groupMarkers);
     }
-    if (markersToAdd.length) {
-      markerClusterGroup.addLayers(markersToAdd);
+    for (const [groupKey, groupMarkers] of markersToAdd) {
+      getOrCreateClusterGroup(groupKey)?.addLayers(groupMarkers);
     }
   }
 
@@ -114,10 +194,7 @@
       attribution: TILE_LAYER_ATTRIBUTION,
     }).addTo(map);
 
-    markerClusterGroup = L.markerClusterGroup({
-      zoomToBoundsOnClick: true,
-      iconCreateFunction: createClusterIcon,
-    }).addTo(map);
+    renderDistricts();
 
     renderBoundary(props.boundary, true);
     map.options.zoomSnap = 1;
@@ -141,10 +218,11 @@
     resizeObserver?.disconnect();
     resizeObserver = undefined;
     markersById.clear();
+    markerClusterGroups.clear();
     map?.remove();
     map = undefined;
     boundaryLayer = undefined;
-    markerClusterGroup = undefined;
+    districtLayer = undefined;
   });
 </script>
 

@@ -13,25 +13,10 @@
 
   const emit = defineEmits<{ toggle: [id: TPieChartDatum['id']] }>();
 
-  const palette = [
-    '#2563eb',
-    '#0f766e',
-    '#b45309',
-    '#7c3aed',
-    '#be185d',
-    '#166534',
-    '#0369a1',
-    '#b91c1c',
-    '#4f46e5',
-    '#a16207',
-    '#0e7490',
-    '#9333ea',
-    '#64748b',
-  ];
   const entries = computed(() =>
-    props.data.map((entry, index) => ({
+    props.data.map((entry) => ({
       ...entry,
-      swatch: palette[index % palette.length],
+      swatch: entry.color,
     })),
   );
   const slices = computed(() =>

@@ -2,7 +2,12 @@
   import type { TPieChartDatum } from '@/shared/ui/pieChart';
 
   import { computed, shallowRef } from 'vue';
-  import { BoundaryMap, boundary, useMarkerDistribution } from '@/entities/map';
+  import {
+    BoundaryMap,
+    boundary,
+    getDistrictColor,
+    useMarkerDistribution,
+  } from '@/entities/map';
   import { UIButton } from '@/shared/ui/uiButton';
   import DistrictDistribution from './DistrictDistribution.vue';
 
@@ -18,17 +23,26 @@
       ...groups.map(({ id, name, coordinates }) => ({
         id: String(id),
         label: name,
+        color: getDistrictColor(id),
         coordinates,
       })),
       ...(unassigned.length
-        ? [{ id: 'unassigned', label: 'Без округа', coordinates: unassigned }]
+        ? [
+            {
+              id: 'unassigned',
+              label: 'Без округа',
+              color: getDistrictColor('unassigned'),
+              coordinates: unassigned,
+            },
+          ]
         : []),
     ];
   });
   const chartData = computed(() =>
-    markerGroups.value.map(({ id, label, coordinates }) => ({
+    markerGroups.value.map(({ id, label, color, coordinates }) => ({
       id,
       label,
+      color,
       value: coordinates.length,
     })),
   );
